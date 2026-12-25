@@ -9,6 +9,42 @@
 </head>
 <body>
   <main class="game-shell">
+    <section id="levelHud" class="level-hud" aria-label="Level status" hidden>
+      <header class="level-hud-summary">
+        <strong id="levelHudTitle" class="level-hud-title"></strong>
+        <div class="level-hud-heat">
+          <span id="levelHudHeatText"></span>
+          <span class="level-hud-meter"><span id="levelHudHeatProgress"></span></span>
+        </div>
+        <span id="levelHudTokens" class="level-hud-metric"></span>
+        <span id="levelHudTimer" class="level-hud-metric"></span>
+        <span id="levelHudWind" class="level-hud-wind" hidden></span>
+        <div class="level-hud-buttons">
+          <button type="button" data-action="pause" id="levelHudPause">PAUSE</button>
+          <button type="button" data-action="sound" id="levelHudSound">SOUND ON</button>
+          <button type="button" data-action="restart">RESTART</button>
+        </div>
+      </header>
+      <div id="levelHudDetails" class="level-hud-details">
+        <section class="level-hud-panel objective-panel" aria-label="Objective tracker">
+          <h2>OBJECTIVES</h2>
+          <div id="objectiveList" class="level-hud-row-list"></div>
+          <p id="objectiveStage" class="level-hud-stage"></p>
+        </section>
+        <aside
+          id="auxiliaryDoorsPanel"
+          class="level-hud-panel auxiliary-doors-panel"
+          aria-label="Auxiliary door status"
+          hidden
+        >
+          <h2>AUXILIARY DOORS</h2>
+          <div id="auxiliaryDoorsList" class="level-hud-row-list"></div>
+        </aside>
+      </div>
+      <p class="level-hud-controls">
+        MOVE WASD / ARROWS · JUMP SPACE · INTERACT E · PAUSE P / ESC · SOUND M · RESTART R · LEVELS L
+      </p>
+    </section>
     <canvas
       id="gameCanvas"
       width="900"

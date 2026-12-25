@@ -12,6 +12,19 @@ const DEFAULT_WIND_PROFILE = {
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
+const gameShell = document.querySelector(".game-shell");
+const levelHud = document.getElementById("levelHud");
+const levelHudTitle = document.getElementById("levelHudTitle");
+const levelHudHeatText = document.getElementById("levelHudHeatText");
+const levelHudHeatProgress = document.getElementById("levelHudHeatProgress");
+const levelHudTokens = document.getElementById("levelHudTokens");
+const levelHudTimer = document.getElementById("levelHudTimer");
+const levelHudWind = document.getElementById("levelHudWind");
+const levelHudDetails = document.getElementById("levelHudDetails");
+const objectiveList = document.getElementById("objectiveList");
+const objectiveStage = document.getElementById("objectiveStage");
+const auxiliaryDoorsPanel = document.getElementById("auxiliaryDoorsPanel");
+const auxiliaryDoorsList = document.getElementById("auxiliaryDoorsList");
 let audioContext = null;
 
 const LEVELS = [
@@ -3198,12 +3211,203 @@ function drawLevelFiveHUD() {
   ctx.restore();
 }
 
+function createLevelHudRow(key) {
+  const row = document.createElement("div");
+  row.className = "level-hud-row";
+  row.dataset.key = key;
+
+  const heading = document.createElement("div");
+  heading.className = "level-hud-row-heading";
+  const name = document.createElement("span");
+  name.className = "level-hud-row-label";
+  const status = document.createElement("span");
+  status.className = "level-hud-row-status";
+  heading.append(name, status);
+
+  const track = document.createElement("div");
+  track.className = "level-hud-row-track";
+  const progress = document.createElement("span");
+  progress.className = "level-hud-row-progress";
+  track.appendChild(progress);
+
+  row.append(heading, track);
+  return row;
+}
+
+function updateLevelHudRows(list, entries) {
+  const rows = list.children;
+  if (
+    rows.length !== entries.length ||
+    entries.some((entry, index) => rows[index].dataset.key !== entry.key)
+  ) {
+    list.textContent = "";
+    entries.forEach((entry) => list.appendChild(createLevelHudRow(entry.key)));
+  }
+
+  entries.forEach((entry, index) => {
+    const row = list.children[index];
+    row.querySelector(".level-hud-row-label").textContent = entry.label;
+    row.querySelector(".level-hud-row-status").textContent = entry.status;
+    row.querySelector(".level-hud-row-progress").style.width = `${entry.ratio * 100}%`;
+    row.classList.toggle("is-complete", entry.complete);
+    row.classList.toggle("is-locked", entry.locked);
+    row.classList.toggle("is-warning", entry.warning);
+  });
+}
+
+function updateLevelHud() {
+  const level = LEVELS[gameState.currentLevelIndex];
+  const visible =
+    (level.id === 3 || level.id === 4) &&
+    (gameState.mode === "playing" || gameState.mode === "paused");
+  gameShell.classList.toggle("has-level-hud", visible);
+  levelHud.hidden = !visible;
+  if (!visible) return;
+
+  const requiredHeat = Math.max(1, gameState.door.requiredEnergy);
+  const activeTokens = gameState.energyTokens.filter((token) => token.active).length;
+  const timeLabel = level.timeLimit
+    ? gameState.door.open
+      ? "EXIT READY"
+      : `TIME LEFT ${formatCountdown(level.timeLimit - gameState.elapsedTime)}`
+    : `TIME ${formatCountdown(gameState.elapsedTime)}`;
+  levelHudTitle.textContent = `LEVEL ${level.id}/5 · ${level.name.toUpperCase()}`;
+  levelHudHeatText.textContent = `HEAT ${gameState.thermalEnergy}/${gameState.door.requiredEnergy}`;
+  levelHudHeatProgress.style.width = `${Math.min(1, gameState.thermalEnergy / requiredHeat) * 100}%`;
+  levelHudHeatProgress.classList.toggle(
+    "is-complete",
+    gameState.thermalEnergy >= requiredHeat
+  );
+  levelHudTokens.textContent = level.tokenStock
+    ? `TOKENS ${gameState.tokenCount} HELD · ${activeTokens} LEFT`
+    : `TOKENS ${gameState.tokenCount} HELD`;
+  levelHudTimer.textContent = timeLabel;
+
+  const windLabel = getWindWarningLabel(level);
+  levelHudWind.hidden = !windLabel;
+  levelHudWind.textContent = windLabel;
+  levelHudWind.classList.toggle("is-active", gameState.wind.phase === "gust");
+
+  const pauseButton = levelHud.querySelector("#levelHudPause");
+  pauseButton.textContent = gameState.mode === "paused" ? "RESUME" : "PAUSE";
+  pauseButton.dataset.action = gameState.mode === "paused" ? "resume" : "pause";
+  levelHud.querySelector("#levelHudSound").textContent = gameState.soundEnabled
+    ? "SOUND ON"
+    : "SOUND OFF";
+
+  const objectiveOrder = level.objectiveOrder;
+  const currentTarget = objectiveOrder ? getCurrentObjectiveTarget() : null;
+  const requiredObjectiveDoor =
+    currentTarget && currentTarget.requiresAuxiliaryDoor
+      ? gameState.auxiliaryDoors.find(
+          (door) => door.name === currentTarget.requiresAuxiliaryDoor
+        )
+      : null;
+  const waitingForRequiredDoor =
+    requiredObjectiveDoor && requiredObjectiveDoor.openProgress < 1;
+  const objectiveEntries = gameState.targets.map((target) => {
+    const lockedBySequence =
+      level.id >= 4 &&
+      currentTarget &&
+      !target.activated &&
+      target.id !== currentTarget.id;
+    const waitingForGate =
+      level.id >= 4 &&
+      currentTarget &&
+      target.id === currentTarget.id &&
+      waitingForRequiredDoor;
+    let status;
+    if (target.activated) {
+      status = level.id >= 4 ? "POWERED" : "COMPLETE";
+    } else if (lockedBySequence) {
+      status = "LOCKED";
+    } else if (waitingForGate) {
+      status = "GATE";
+    } else if (target.windowCycle) {
+      status = `${target.windowOpen ? "OPEN" : "CLOSED"} ${Math.ceil(target.windowTime)}s`;
+    } else {
+      status = target.current > 0 ? "CHARGING" : "WAITING";
+    }
+
+    return {
+      key: target.id,
+      label: `${target.name.replace(" Conduit", "").replace(" Network", "")} ${target.current}/${target.required}`,
+      status,
+      ratio: Math.min(1, target.current / target.required),
+      complete: target.activated,
+      locked: lockedBySequence,
+      warning:
+        !lockedBySequence &&
+        (waitingForGate || (target.windowCycle && !target.windowOpen)),
+    };
+  });
+  updateLevelHudRows(objectiveList, objectiveEntries);
+
+  let stageText = "";
+  let stageComplete = false;
+  if (objectiveOrder) {
+    const poweredGateCount = gameState.auxiliaryDoors.filter(
+      (door) => door.openProgress >= 1
+    ).length;
+    const gatesPowered = poweredGateCount === gameState.auxiliaryDoors.length;
+    stageComplete = !currentTarget && gatesPowered;
+    stageText = currentTarget
+      ? waitingForRequiredDoor
+        ? `STAGE ${gameState.objectiveSequenceIndex + 1}/${objectiveOrder.length}: OPEN ${requiredObjectiveDoor.name.toUpperCase()}`
+        : `STAGE ${gameState.objectiveSequenceIndex + 1}/${objectiveOrder.length}: ${currentTarget.name.toUpperCase()}`
+      : gatesPowered
+        ? "NETWORKS COMPLETE: REACH THE EXIT"
+        : `NETWORKS COMPLETE: POWER GATES ${poweredGateCount}/${gameState.auxiliaryDoors.length}`;
+  }
+  objectiveStage.textContent = stageText;
+  objectiveStage.classList.toggle("is-complete", stageComplete);
+
+  const doors = gameState.auxiliaryDoors;
+  auxiliaryDoorsPanel.hidden = doors.length === 0;
+  levelHudDetails.classList.toggle("without-auxiliary-doors", doors.length === 0);
+  const doorEntries = doors.map((door, index) => {
+    const previousDoor = door.requiresPreviousDoor ? doors[index - 1] : null;
+    const requiredNetwork = door.requiresNetworkId
+      ? gameState.targets.find((target) => target.id === door.requiresNetworkId)
+      : null;
+    const waitingForPreviousDoor = previousDoor && previousDoor.openProgress < 1;
+    const waitingForNetwork = requiredNetwork && !requiredNetwork.activated;
+    const status = door.openProgress >= 1
+      ? "POWERED"
+      : waitingForPreviousDoor
+        ? "LOCKED"
+        : waitingForNetwork
+          ? "OBJECTIVE"
+          : gameState.thermalEnergy < door.requiredEnergy
+            ? `NEED ${door.requiredEnergy}`
+            : "READY: E";
+
+    return {
+      key: door.name,
+      label: door.name,
+      status,
+      ratio:
+        waitingForPreviousDoor || waitingForNetwork
+          ? 0
+          : Math.min(1, gameState.thermalEnergy / door.requiredEnergy),
+      complete: door.openProgress >= 1,
+      locked: waitingForPreviousDoor,
+      warning:
+        !waitingForPreviousDoor &&
+        (waitingForNetwork || gameState.thermalEnergy < door.requiredEnergy),
+    };
+  });
+  updateLevelHudRows(auxiliaryDoorsList, doorEntries);
+}
+
 function drawHUD() {
   const level = LEVELS[gameState.currentLevelIndex];
   if (level.id === 5) {
     drawLevelFiveHUD();
     return;
   }
+
+  if (level.id === 3 || level.id === 4) return;
 
   const requiredHeat = Math.max(1, gameState.door.requiredEnergy);
   const heatRatio = Math.min(1, gameState.thermalEnergy / requiredHeat);
@@ -3427,19 +3631,40 @@ function drawHUD() {
   ctx.restore();
 }
 
-function drawWindEffects() {
+function getWindWarningLabel(level) {
   const w = gameState.wind;
-  if (!w.enabled || w.phase === "calm") return;
+  if (!w.enabled || w.phase === "calm") return "";
 
   const isGust = w.phase === "gust";
-  const level = LEVELS[gameState.currentLevelIndex];
-  const tokenDrift = level.id === 3;
   const severityStrength = isGust ? w.gustStrength : w.upcomingGustStrength;
   const severity = severityStrength >= 40
     ? "STRONG"
     : severityStrength >= 28
       ? "MODERATE"
       : "LIGHT";
+  const arrow = w.dir === 1 ? ">>>" : "<<<";
+
+  if (level.windProfile) {
+    return isGust
+      ? `${severity} GUST - TOKENS SHIFT ${arrow}`
+      : `${severity} GUST IN ${Math.ceil(w.timer)}s - TOKENS SHIFT ${arrow}`;
+  }
+  if (level.id === 3) {
+    return isGust
+      ? `GUST ACTIVE - TOKENS SHIFTING ${arrow}`
+      : `WARNING: GUST WILL SHIFT TOKENS ${arrow}`;
+  }
+  return isGust
+    ? `WIND GUST ACTIVE ${arrow}`
+    : `WARNING: WIND GUST INCOMING ${arrow}`;
+}
+
+function drawWindEffects() {
+  const w = gameState.wind;
+  if (!w.enabled || w.phase === "calm") return;
+
+  const isGust = w.phase === "gust";
+  const level = LEVELS[gameState.currentLevelIndex];
   ctx.save();
   ctx.strokeStyle = isGust
     ? "rgba(180, 225, 255, 0.35)"
@@ -3453,20 +3678,12 @@ function drawWindEffects() {
     ctx.stroke();
   }
 
-  // Warning / Active Gust banner
-  const arrow = w.dir === 1 ? ">>>" : "<<<";
-  const label = level.windProfile
-    ? isGust
-      ? `${severity} GUST - TOKENS SHIFT ${arrow}`
-      : `${severity} GUST IN ${Math.ceil(w.timer)}s - TOKENS SHIFT ${arrow}`
-    : tokenDrift
-    ? isGust
-      ? `GUST ACTIVE - TOKENS SHIFTING ${arrow}`
-      : `WARNING: GUST WILL SHIFT TOKENS ${arrow}`
-    : isGust
-      ? `WIND GUST ACTIVE ${arrow}`
-      : `WARNING: WIND GUST INCOMING ${arrow}`;
+  if (level.id === 3 || level.id === 4) {
+    ctx.restore();
+    return;
+  }
 
+  const label = getWindWarningLabel(level);
   ctx.fillStyle = isGust
     ? "rgba(25, 55, 80, 0.78)"
     : "rgba(85, 55, 18, 0.82)";
@@ -3509,6 +3726,7 @@ function drawAtmosphericLighting() {
 function render() {
   ctx.clearRect(0, 0, gameState.width, gameState.height);
   gameState.uiButtons.length = 0;
+  updateLevelHud();
   const displayWidth = canvas.getBoundingClientRect().width;
   gameState.uiScale = displayWidth > 0
     ? Math.max(1, Math.min(1.35, CANVAS_WIDTH / displayWidth))
@@ -3751,6 +3969,13 @@ function initInput() {
   window.addEventListener("keyup", (event) => {
     gameState.input.keys.delete(event.code);
   });
+
+  for (const button of levelHud.querySelectorAll("button[data-action]")) {
+    button.addEventListener("click", () => {
+      if (gameState.soundEnabled) wakeAudio();
+      activateUiAction(button.dataset.action);
+    });
+  }
 
   canvas.addEventListener("pointermove", updatePointerPosition);
   canvas.addEventListener("pointerdown", (event) => {

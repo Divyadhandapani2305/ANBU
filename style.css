@@ -67,3 +67,269 @@ body {
     border-radius: 7px;
   }
 }
+
+.game-shell.has-level-hud {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.level-hud {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 5px;
+  width: 100%;
+  color: #e6e8ef;
+  font-size: 16px;
+}
+
+.level-hud[hidden] {
+  display: none;
+}
+
+.level-hud-summary,
+.level-hud-panel {
+  background: #0c0e16;
+  border: 1px solid #515c73;
+  border-radius: 6px;
+}
+
+.level-hud-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 36px;
+  padding: 5px 9px;
+}
+
+.level-hud-title {
+  color: #fff0ce;
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.level-hud-heat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  min-height: 26px;
+  padding: 3px 6px;
+  background: #111621;
+  border: 1px solid #39445b;
+  border-radius: 4px;
+}
+
+.level-hud-meter {
+  display: block;
+  width: 76px;
+  height: 7px;
+  overflow: hidden;
+  background: #30384a;
+  border: 1px solid #798297;
+}
+
+#levelHudHeatProgress {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #ff9e38;
+}
+
+#levelHudHeatProgress.is-complete {
+  background: #6ef5b8;
+}
+
+.level-hud-metric {
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 6px;
+  white-space: nowrap;
+  background: #111621;
+  border: 1px solid #39445b;
+  border-radius: 4px;
+}
+
+.level-hud-wind {
+  padding: 3px 6px;
+  color: #ffd17a;
+  background: #553712;
+  border: 1px solid #ffb85c;
+  border-radius: 4px;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.level-hud-wind.is-active {
+  color: #b8f3ff;
+  background: #193750;
+  border-color: #7ce8ff;
+}
+
+.level-hud-wind[hidden] {
+  display: none;
+}
+
+.level-hud-buttons {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.level-hud-buttons button {
+  min-height: 25px;
+  padding: 0 8px;
+  color: #e6e8ef;
+  background: #252c3c;
+  border: 1px solid #515c73;
+  border-radius: 5px;
+  font: 700 16px system-ui, -apple-system, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.level-hud-buttons button:hover {
+  background: #343c50;
+  border-color: #ffbd62;
+}
+
+.level-hud-buttons button:focus-visible {
+  outline: 2px solid #ffb85c;
+  outline-offset: 2px;
+}
+
+.level-hud-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 242px);
+  gap: 6px;
+}
+
+.level-hud-details.without-auxiliary-doors {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.level-hud-panel {
+  min-width: 0;
+  padding: 6px 9px;
+}
+
+.level-hud-panel h2 {
+  margin-bottom: 4px;
+  color: #fff0ce;
+  font-size: 16px;
+  line-height: 12px;
+}
+
+.level-hud-row-list {
+  display: grid;
+  gap: 3px;
+}
+
+.level-hud-row {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.level-hud-row-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 13px;
+  line-height: 13px;
+}
+
+.level-hud-row-label {
+  overflow: hidden;
+  color: #d9e0f0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.level-hud-row-status {
+  color: #ffbd62;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.level-hud-row.is-complete .level-hud-row-status {
+  color: #7affc6;
+}
+
+.level-hud-row.is-locked .level-hud-row-status {
+  color: #ff806d;
+}
+
+.level-hud-row.is-warning .level-hud-row-status {
+  color: #ffbd62;
+}
+
+.level-hud-row-track {
+  height: 4px;
+  overflow: hidden;
+  background: #30384a;
+}
+
+.level-hud-row-progress {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #ff9e38;
+}
+
+.level-hud-row.is-complete .level-hud-row-progress {
+  background: #6ef5b8;
+}
+
+.level-hud-stage {
+  margin-top: 4px;
+  color: #ffbd62;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 12px;
+}
+
+.level-hud-stage:empty {
+  display: none;
+}
+
+.level-hud-stage.is-complete {
+  color: #7affc6;
+}
+
+.level-hud-controls {
+  color: #b4bdd4;
+  font-size: 16px;
+  line-height: 12px;
+  text-align: right;
+}
+
+.game-shell.has-level-hud #gameCanvas {
+  align-self: center;
+  width: min(100%, calc((100dvh - 220px) * 1.666667));
+  max-height: calc(100dvh - 220px);
+}
+
+@media (max-width: 520px) {
+  .level-hud-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .level-hud-controls {
+    text-align: center;
+  }
+}
+
+@media (max-height: 420px) {
+  .game-shell.has-level-hud #gameCanvas {
+    width: min(100%, calc((100dvh - 205px) * 1.666667));
+    max-height: calc(100dvh - 205px);
+  }
+
+  .level-hud-controls {
+    display: none;
+  }
+}
