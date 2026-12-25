@@ -2039,6 +2039,26 @@ function drawThermopiles() {
             (door) => door.name === target.requiresAuxiliaryDoor
           )
         : null;
+    if (level.id === 5) {
+      const networkTag = target
+        ? target.name.replace(" Network", "").charAt(0).toUpperCase()
+        : "T";
+      const badgeText = tp.primed
+        ? `${networkTag}✓`
+        : `${networkTag}+${tp.tokenYield || 65}`;
+      ctx.fillStyle = "rgba(8, 10, 16, 0.9)";
+      ctx.fillRect(tp.x + 2, tp.y + tp.h - 14, tp.w - 4, 11);
+      ctx.fillStyle = target && target.activated
+        ? "#7affc6"
+        : sequenceTarget && target && target.id === sequenceTarget.id
+          ? "#ffd17a"
+          : "#7ce8ff";
+      ctx.font = "700 8px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(badgeText, cx, tp.y + tp.h - 6, tp.w - 6);
+      continue;
+    }
+
     if (target && level.objectiveOrder) {
       if (target.activated) {
         ctx.fillStyle = "#7affc6";
@@ -2151,7 +2171,11 @@ function drawCoolingEmbers() {
     ctx.ellipse(ce.x, ce.y + 2, ce.radius * 0.6, ce.radius * 0.25, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (timingTarget && ce.windowIndicator) {
+    if (
+      timingTarget &&
+      ce.windowIndicator &&
+      gameState.currentLevelIndex !== 4
+    ) {
       const networkTag = timingTarget.name
         .replace(" Network", "")
         .replace(" Conduit", "")
@@ -2210,13 +2234,20 @@ function drawHarvestEffects() {
     ctx.fill();
   }
 
-  ctx.font = "700 14px system-ui, -apple-system, sans-serif";
+  const isLevelFive = gameState.currentLevelIndex === 4;
+  ctx.font = isLevelFive
+    ? "700 12px system-ui, -apple-system, sans-serif"
+    : "700 14px system-ui, -apple-system, sans-serif";
   ctx.textAlign = "center";
   for (const ft of gameState.floatingTexts) {
     const alpha = Math.max(0, ft.life / ft.maxLife);
     const rgb = ft.color || "255, 224, 130";
     ctx.fillStyle = `rgba(${rgb}, ${alpha})`;
-    ctx.fillText(ft.text, ft.x, ft.y);
+    if (isLevelFive) {
+      ctx.fillText(ft.text, ft.x, ft.y, 180);
+    } else {
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
   }
 }
 
@@ -2354,7 +2385,9 @@ function drawDoor() {
   } else {
     doorLabel = `${Math.min(gameState.thermalEnergy, door.requiredEnergy)}/${door.requiredEnergy}`;
   }
-  ctx.fillText(doorLabel, cx, door.y - 22);
+  if (level.id !== 5) {
+    ctx.fillText(doorLabel, cx, door.y - 22);
+  }
 }
 
 function drawAuxiliaryDoors() {
@@ -2425,7 +2458,9 @@ function drawAuxiliaryDoors() {
         : "#d9e0f0";
     ctx.font = "700 10px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(status, cx, door.y - 19);
+    if (gameState.currentLevelIndex !== 4) {
+      ctx.fillText(status, cx, door.y - 19);
+    }
   }
 }
 
@@ -2942,8 +2977,234 @@ function drawLevelFailedScreen() {
   ctx.restore();
 }
 
+function drawLevelFiveHUD() {
+  const level = LEVELS[4];
+  const activeTokens = gameState.energyTokens.filter((token) => token.active).length;
+  const heatRatio = Math.min(1, gameState.thermalEnergy / gameState.door.requiredEnergy);
+  const currentTarget = getCurrentObjectiveTarget();
+  const requiredObjectiveDoor =
+    currentTarget && currentTarget.requiresAuxiliaryDoor
+      ? gameState.auxiliaryDoors.find(
+          (door) => door.name === currentTarget.requiresAuxiliaryDoor
+        )
+      : null;
+  const waitingForGate =
+    requiredObjectiveDoor && requiredObjectiveDoor.openProgress < 1;
+  const gatesPowered = gameState.auxiliaryDoors.every(
+    (door) => door.openProgress >= 1
+  );
+  const targetsPowered = gameState.targets.every((target) => target.activated);
+  const trackerX = 14;
+  const trackerY = 88;
+  const trackerWidth = 194;
+  const trackerHeight = 182;
+  const compactHud = gameState.uiScale > 1;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(12, 14, 22, 0.72)";
+  ctx.fillRect(14, 10, 590, 40);
+  ctx.strokeStyle = "#515c73";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(14, 10, 590, 40);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#fff0ce";
+  ctx.font = `700 ${compactHud ? 10 : uiFontSize(11)}px system-ui, -apple-system, sans-serif`;
+  ctx.fillText(
+    compactHud
+      ? `LEVEL ${level.id} · CORE`
+      : `LEVEL ${level.id}/5 · ${level.name.toUpperCase()}`,
+    24,
+    27
+  );
+  ctx.fillStyle = "#ffbd62";
+  ctx.font = `700 ${compactHud ? 9 : uiFontSize(10)}px system-ui, -apple-system, sans-serif`;
+  ctx.fillText(
+    `HEAT ${gameState.thermalEnergy}/${gameState.door.requiredEnergy}`,
+    compactHud ? 130 : 204,
+    27
+  );
+  ctx.fillStyle = "#080a10";
+  const heatBarX = compactHud ? 215 : 294;
+  const heatBarWidth = compactHud ? 62 : 84;
+  ctx.fillRect(heatBarX, 19, heatBarWidth, 8);
+  ctx.fillStyle = heatRatio >= 1 ? "#7affc6" : "#ff9e38";
+  ctx.fillRect(heatBarX, 19, heatBarWidth * heatRatio, 8);
+  ctx.strokeStyle = "#798297";
+  ctx.strokeRect(heatBarX, 19, heatBarWidth, 8);
+  ctx.fillStyle = "#7ce8ff";
+  ctx.font = `700 ${compactHud ? 9 : uiFontSize(10)}px system-ui, -apple-system, sans-serif`;
+  ctx.fillText(
+    `TOK ${gameState.tokenCount} HELD · ${activeTokens} LEFT`,
+    compactHud ? 294 : 388,
+    27
+  );
+  ctx.fillStyle = "#c2cada";
+  ctx.textAlign = "right";
+  ctx.font = `700 ${compactHud ? 9 : uiFontSize(10)}px system-ui, -apple-system, sans-serif`;
+  ctx.fillText(`TIME ${formatCountdown(gameState.elapsedTime)}`, 600, 27);
+
+  drawUiButton("pause", "PAUSE", 648, 14, 74, 34);
+  drawUiButton(
+    "sound",
+    gameState.soundEnabled ? "SOUND ON" : "SOUND OFF",
+    728,
+    14,
+    78,
+    34
+  );
+  drawUiButton("restart", "RESTART", 812, 14, 74, 34);
+
+  ctx.fillStyle = "rgba(12, 14, 22, 0.72)";
+  ctx.fillRect(trackerX, trackerY, trackerWidth, trackerHeight);
+  ctx.strokeStyle = "#515c73";
+  ctx.strokeRect(trackerX, trackerY, trackerWidth, trackerHeight);
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#fff0ce";
+  ctx.font = `700 ${uiFontSize(10)}px system-ui, -apple-system, sans-serif`;
+  ctx.fillText("OBJECTIVES", trackerX + 10, trackerY + 17);
+
+  gameState.targets.forEach((target, index) => {
+    const y = trackerY + 37 + index * 18;
+    const ratio = Math.min(1, target.current / target.required);
+    const lockedBySequence =
+      currentTarget &&
+      !target.activated &&
+      target.id !== currentTarget.id;
+    const waitingForGate =
+      target === currentTarget &&
+      requiredObjectiveDoor &&
+      requiredObjectiveDoor.openProgress < 1;
+    const status = target.activated
+      ? "POWERED"
+      : lockedBySequence
+        ? "LOCKED"
+        : waitingForGate
+          ? "GATE"
+          : target.windowOpen
+            ? `OPEN ${Math.ceil(target.windowTime)}s`
+            : `COOL ${Math.ceil(target.windowTime)}s`;
+
+    ctx.fillStyle = target.activated ? "#7affc6" : "#e6e8ef";
+    ctx.font = `600 ${Math.min(uiFontSize(9), 10)}px system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = "left";
+    ctx.fillText(
+      `${target.name.replace(" Network", "").toUpperCase()} ${target.current}/${target.required}`,
+      trackerX + 10,
+      y,
+      92
+    );
+    ctx.fillStyle = "#080a10";
+    ctx.fillRect(trackerX + 99, y - 7, 28, 5);
+    ctx.fillStyle = target.activated ? "#6ef5b8" : "#ff9e38";
+    ctx.fillRect(trackerX + 99, y - 7, 28 * ratio, 5);
+    ctx.fillStyle = target.activated
+      ? "#7affc6"
+      : lockedBySequence
+        ? "#ff806d"
+        : waitingForGate
+          ? "#ffb85c"
+          : target.windowOpen
+            ? "#ffd17a"
+            : "#b4d7e8";
+    ctx.textAlign = "right";
+    ctx.fillText(status, trackerX + trackerWidth - 8, y);
+  });
+
+  const stageText = currentTarget
+    ? waitingForGate
+      ? `STAGE ${gameState.objectiveSequenceIndex + 1}/3 · OPEN ${requiredObjectiveDoor.name.toUpperCase()}`
+      : `STAGE ${gameState.objectiveSequenceIndex + 1}/3 · ${currentTarget.name.replace(" Network", "").toUpperCase()}`
+    : "NETWORKS COMPLETE";
+  ctx.fillStyle = currentTarget ? "#ffbd62" : "#7affc6";
+  ctx.font = `700 ${Math.min(uiFontSize(9), 10)}px system-ui, -apple-system, sans-serif`;
+  ctx.textAlign = "left";
+  ctx.fillText(stageText, trackerX + 10, trackerY + 94, trackerWidth - 18);
+
+  ctx.fillStyle = "#aeb7ca";
+  ctx.font = `700 ${Math.min(uiFontSize(9), 10)}px system-ui, -apple-system, sans-serif`;
+  ctx.fillText("AUXILIARY GATES", trackerX + 10, trackerY + 112);
+  gameState.auxiliaryDoors.forEach((door, index) => {
+    const y = trackerY + 130 + index * 17;
+    const previousDoor = door.requiresPreviousDoor
+      ? gameState.auxiliaryDoors[index - 1]
+      : null;
+    const requiredNetwork = door.requiresNetworkId
+      ? gameState.targets.find((target) => target.id === door.requiresNetworkId)
+      : null;
+    const waitingForPrevious = previousDoor && previousDoor.openProgress < 1;
+    const waitingForNetwork = requiredNetwork && !requiredNetwork.activated;
+    const status = door.openProgress >= 1
+      ? "POWERED"
+      : door.open
+        ? "OPENING"
+        : waitingForPrevious
+          ? "LOCKED"
+          : waitingForNetwork
+            ? "OBJECTIVE"
+            : gameState.thermalEnergy < door.requiredEnergy
+              ? `NEED ${door.requiredEnergy}`
+              : isPlayerNearDoor(door)
+                ? "PRESS E"
+                : "READY";
+    const ratio = door.open
+      ? door.openProgress
+      : waitingForPrevious || waitingForNetwork
+        ? 0
+        : Math.min(1, gameState.thermalEnergy / door.requiredEnergy);
+    ctx.fillStyle = door.openProgress >= 1 ? "#7affc6" : "#d9e0f0";
+    ctx.font = `600 ${Math.min(uiFontSize(9), 10)}px system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = "left";
+    ctx.fillText(door.name.toUpperCase(), trackerX + 10, y);
+    ctx.fillStyle = "#080a10";
+    ctx.fillRect(trackerX + 100, y - 7, 26, 5);
+    ctx.fillStyle = door.openProgress >= 1 ? "#6ef5b8" : "#ff9e38";
+    ctx.fillRect(trackerX + 100, y - 7, 26 * ratio, 5);
+    ctx.fillStyle = door.openProgress >= 1 ? "#7affc6" : "#ffbd62";
+    ctx.textAlign = "right";
+    ctx.fillText(status, trackerX + trackerWidth - 8, y);
+  });
+
+  let exitStatus;
+  if (gameState.door.open) {
+    exitStatus =
+      gameState.door.openProgress >= 1 ? "AUX EXIT · PRESS E" : "AUX EXIT OPENING";
+  } else if (!targetsPowered) {
+    exitStatus = "EXIT · POWER ALL NETWORKS";
+  } else if (!gatesPowered) {
+    exitStatus = "EXIT · OPEN BOTH GATES";
+  } else if (gameState.thermalEnergy < gameState.door.requiredEnergy) {
+    exitStatus = `EXIT · NEED ${gameState.door.requiredEnergy} HEAT`;
+  } else if (isPlayerNearDoor(gameState.door)) {
+    exitStatus = "EXIT · PRESS E";
+  } else {
+    exitStatus = "EXIT · REACH AUX DOOR";
+  }
+  ctx.fillStyle = gameState.door.open ? "#7affc6" : "#ffbd62";
+  ctx.font = `700 ${Math.min(uiFontSize(9), 10)}px system-ui, -apple-system, sans-serif`;
+  ctx.textAlign = "left";
+  ctx.fillText(exitStatus, trackerX + 10, trackerY + 169, trackerWidth - 18);
+
+  ctx.fillStyle = "rgba(8, 10, 16, 0.76)";
+  ctx.fillRect(14, CANVAS_HEIGHT - 25, CANVAS_WIDTH - 28, 17);
+  ctx.fillStyle = "#b4bdd4";
+  ctx.font = `${uiFontSize(9)}px system-ui, -apple-system, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.fillText(
+    "MOVE  WASD / ARROWS    JUMP  SPACE    INTERACT  E    PAUSE  P / ESC    SOUND  M    RESTART  R    LEVELS  L",
+    CANVAS_WIDTH / 2,
+    CANVAS_HEIGHT - 13
+  );
+  ctx.restore();
+}
+
 function drawHUD() {
   const level = LEVELS[gameState.currentLevelIndex];
+  if (level.id === 5) {
+    drawLevelFiveHUD();
+    return;
+  }
+
   const requiredHeat = Math.max(1, gameState.door.requiredEnergy);
   const heatRatio = Math.min(1, gameState.thermalEnergy / requiredHeat);
   const timeLabel = level.timeLimit
@@ -3209,15 +3470,22 @@ function drawWindEffects() {
   ctx.fillStyle = isGust
     ? "rgba(25, 55, 80, 0.78)"
     : "rgba(85, 55, 18, 0.82)";
-  ctx.fillRect(CANVAS_WIDTH / 2 - 145, 14, 290, 28);
+  const bannerY = level.id === 5 ? 54 : 14;
+  ctx.fillRect(CANVAS_WIDTH / 2 - 145, bannerY, 290, 28);
   ctx.strokeStyle = isGust ? "#7ce8ff" : "#ffb85c";
   ctx.lineWidth = 1.2;
-  ctx.strokeRect(CANVAS_WIDTH / 2 - 145, 14, 290, 28);
+  ctx.strokeRect(CANVAS_WIDTH / 2 - 145, bannerY, 290, 28);
 
   ctx.fillStyle = isGust ? "#b8f3ff" : "#ffd17a";
-  ctx.font = "700 12px system-ui, -apple-system, sans-serif";
+  ctx.font = level.id === 5
+    ? `700 ${Math.min(uiFontSize(11), 12)}px system-ui, -apple-system, sans-serif`
+    : "700 12px system-ui, -apple-system, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(label, CANVAS_WIDTH / 2, 32);
+  if (level.id === 5) {
+    ctx.fillText(label, CANVAS_WIDTH / 2, bannerY + 18, 280);
+  } else {
+    ctx.fillText(label, CANVAS_WIDTH / 2, bannerY + 18);
+  }
   ctx.restore();
 }
 
